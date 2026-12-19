@@ -253,6 +253,22 @@
     document.body.classList.toggle('outdated', on)
   }
   setInterval(paintUpdate, 500)
+
+  // The time on the start screen: the TV's clock, in the phone's time zone once it says it (minutes ahead of UTC: some
+  // TVs run their pages in UTC); until then, or from an app that does not say it, in the TV's own.
+  var zone = null
+  function hour(ms) {
+    var at = new Date(ms + (zone === null ? -new Date(ms).getTimezoneOffset() : zone) * 60000)
+    var two = function (n) { return (n < 10 ? '0' : '') + n }
+    return two(at.getUTCHours()) + ':' + two(at.getUTCMinutes())
+  }
+  function paintClock() {
+    var said = hour(Date.now())
+    var clock = document.getElementById('clock')
+    if (clock.textContent !== said) clock.textContent = said
+  }
+  paintClock()
+  setInterval(paintClock, 1000)
   function repaint() {
     try { paintPrep(player.getPlayerState()) } catch (e) {}
   }
@@ -277,6 +293,17 @@
     var h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60, x = s % 60
     return (h ? h + ':' + (m < 10 ? '0' : '') : '') + m + ':' + (x < 10 ? '0' : '') + x
   }
+  // When it ends, by the clock: paused, it moves on with the time. Worked out again it moves by up to a second: less
+  // than this is the same end, so its minute does not go back and forth at its edge (as the app's endOf).
+  var SAME_END_MS = 2500
+  var end = 0
+  function ends(left) {
+    var rate = 1
+    try { rate = player.getPlaybackRate() || 1 } catch (e) {}
+    var at = Date.now() + (Math.max(0, left) / rate) * 1000
+    if (Math.abs(at - end) >= SAME_END_MS) end = at
+    return 'Termina a las ' + hour(end)
+  }
   function paintOsd() {
     if (!customUi) return
     var S = cast.framework.messages.PlayerState
@@ -296,7 +323,10 @@
     document.getElementById('osd-line').textContent = about.name ? about.line : ''
     document.getElementById('osd-fill').style.width = (d > 0 ? Math.min(100, (t / d) * 100) : 0) + '%'
     document.getElementById('osd-now').textContent = mmss(t)
-    document.getElementById('osd-left').textContent = d > 0 ? '\u2212' + mmss(d - t) : ''
+    document.getElementById('osd-all').textContent = d > 0 ? mmss(d) : ''
+    // (Of a movie or a file, as in the app: their line is the year, or none; an episode's says which it is.)
+    var movie = about.name && (!about.line || /^\d{4}$/.test(about.line))
+    document.getElementById('osd-ends').textContent = d > 0 && movie ? ends(d - t) : ''
   }
   setInterval(paintOsd, 250)
   // The bar comes up for a moment when a video begins, plays again or is moved.
@@ -336,7 +366,9 @@
         repaint()
       } else if (m.type === 'hello') {
         greeted = true
+        if (typeof m.utcOffset === 'number' && Math.abs(m.utcOffset) <= 14 * 60) zone = m.utcOffset
         paintUpdate()
+        paintClock()
       } else if (m.type === 'update') {
         greeted = true
         outdated = !!m.available

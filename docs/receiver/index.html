@@ -28,7 +28,11 @@
     #osd .names { flex: 1 1 auto; min-width: 0; text-shadow: 0 0 1.4vh rgba(0,0,0,0.5); }
     #osd .name { font-family: Outfit, system-ui, 'Segoe UI', Roboto, sans-serif; font-size: 6.4vh; font-weight: 600; line-height: 1.15; letter-spacing: -0.015em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     #osd .line { margin-top: 1vh; font-size: 3.6vh; line-height: 1.25; color: rgba(255,255,255,0.88); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    #osd .pause { flex: none; display: none; align-items: center; margin-left: 4vw; font-size: 3.6vh; font-weight: 600; line-height: 1.25; }
+    /* At the right, a line for each of those at the left: paused, and when it ends. */
+    #osd .side { flex: none; display: flex; flex-direction: column; align-items: flex-end; margin-left: 4vw; font-size: 3.6vh; line-height: 1.25; }
+    #osd .ends { margin-top: 1vh; color: rgba(255,255,255,0.88); font-variant-numeric: tabular-nums; }
+    #osd .ends:empty { display: none; }
+    #osd .pause { display: none; align-items: center; font-weight: 600; }
     #osd.paused .pause { display: flex; }
     #osd .pause svg { width: 4.2vh; height: 4.2vh; margin-right: 1.4vh; fill: currentColor; }
     #osd .times { display: flex; align-items: center; margin-top: 3.6vh; font-size: 3.3vh; font-weight: 600; font-variant-numeric: tabular-nums; }
@@ -62,6 +66,8 @@
     /* Nothing playing: the mark and two lines over a giant gate. */
     #idle { z-index: 10; position: fixed; left: 0; right: 0; top: 0; bottom: 0; overflow: hidden; background: #08080a; }
     #idle .gate { position: absolute; right: -9.7vh; bottom: -8.3vh; width: 113.9vh; height: 107vh; fill: #17171b; }
+    /* The time, as on a TV's own start screen: as far from the top as from the left. */
+    #clock { position: absolute; left: 11.1vh; top: 7.2vh; font-family: Outfit, system-ui, 'Segoe UI', Roboto, sans-serif; font-size: 5.6vh; font-weight: 600; line-height: 1; font-variant-numeric: tabular-nums; }
     /* (What one sees between the mark, the title, the line and the card is the same: the margins take off each line's own air.) */
     #idle .words { position: absolute; left: 11.1vh; top: 50%; transform: translateY(-50%); transition: transform 0.5s ease; }
     body.outdated #idle .words { transform: translateY(-50%) translateY(-9.9vh); }
@@ -90,14 +96,15 @@
 <body>
   <video id="v" playsinline></video>
   <div id="osd"><div class="foot">
-    <div class="heading"><div class="names"><div class="name" id="osd-title"></div><div class="line" id="osd-line"></div></div><div class="pause"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5.6" y="4" width="4.4" height="16" rx="1.4"/><rect x="14" y="4" width="4.4" height="16" rx="1.4"/></svg>En pausa</div></div>
-    <div class="times"><span id="osd-now">0:00</span><div class="track"><div class="fill" id="osd-fill"></div></div><span id="osd-left">0:00</span></div>
+    <div class="heading"><div class="names"><div class="name" id="osd-title"></div><div class="line" id="osd-line"></div></div><div class="side"><div class="pause"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5.6" y="4" width="4.4" height="16" rx="1.4"/><rect x="14" y="4" width="4.4" height="16" rx="1.4"/></svg>En pausa</div><div class="ends" id="osd-ends"></div></div></div>
+    <div class="times"><span id="osd-now">0:00</span><div class="track"><div class="fill" id="osd-fill"></div></div><span id="osd-all">0:00</span></div>
   </div></div>
   <div id="wait"></div>
   <div id="held"><div class="logo"><img class="dim" alt="" /><img class="lit" alt="" /></div></div>
   <div id="subs"></div>
   <div id="idle">
     <svg class="gate" viewBox="230 310 564 530" aria-hidden="true"><path d="M250 330 C323.4 372.7 700.6 372.7 774 330 L756 400 C687.7 442.7 336.3 442.7 268 400 Z"/><rect x="294" y="478" width="436" height="54"/><rect x="352" y="420" width="72" height="420"/><rect x="600" y="420" width="72" height="420"/></svg>
+    <div id="clock"></div>
     <div class="words">
       <svg class="mark" viewBox="192 192 640 640" aria-hidden="true"><clipPath id="b"><rect x="192" y="192" width="640" height="640" rx="150"/></clipPath><rect x="192" y="192" width="640" height="640" rx="150" fill="#fff"/><g fill="#0b0b12" clip-path="url(#b)"><path d="M250 330 C323.4 372.7 700.6 372.7 774 330 L756 400 C687.7 442.7 336.3 442.7 268 400 Z"/><rect x="294" y="478" width="436" height="54"/><rect x="352" y="420" width="72" height="420"/><rect x="600" y="420" width="72" height="420"/></g></svg>
       <h1>Todo listo</h1>
