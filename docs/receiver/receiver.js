@@ -14,6 +14,9 @@
   var cues = []
   var complete = false
   var pollTimer = null
+  // Which asking for lines is the last one: an answer to one before it (the video or the subtitle changed meanwhile) is
+  // of something else, and is left.
+  var asked = 0
   var noteTimer = null
   var holdUntil = 0
 
@@ -35,19 +38,19 @@
   function fetchCues() {
     clearTimeout(pollTimer)
     var sub = activeSub()
-    if (!sub) { cues = []; return }
-    var wanted = sub.id
+    if (!sub) { asked++; cues = []; return }
+    var mine = ++asked
     fetch(sub.url, { cache: 'no-store' })
       .then(function (r) { return r.text() })
       .then(function (body) {
-        if (cfg.active !== wanted) return
+        if (mine !== asked) return
         // A list that grows (JSON, from the phone as it makes the video) or a whole WebVTT file.
         var data = body.charAt(0) === '{' ? JSON.parse(body) : { cues: parseVtt(body), complete: true }
         cues = data.cues || []
         complete = !!data.complete
         if (!complete) pollTimer = setTimeout(fetchCues, 4000)
       })
-      .catch(function () { pollTimer = setTimeout(fetchCues, 6000) })
+      .catch(function () { if (mine === asked) pollTimer = setTimeout(fetchCues, 6000) })
   }
   function clock(s) {
     var p = s.trim().split(':').map(parseFloat)
@@ -149,12 +152,17 @@
   player.setMessageInterceptor(cast.framework.messages.MessageType.LOAD, function (request) {
     var data = (request.media && request.media.customData) || {}
     title = (request.media && request.media.metadata && request.media.metadata.title) || ''
+    begun = false
+    loading = true
+    played = true
+    paintUpdate()
     osdUntil = Date.now() + 6000
     cfg = { start: data.start || 0, subs: data.subs || [], active: data.active === undefined ? -1 : data.active, debug: !!data.debug }
     cues = []
     complete = false
     subsBox.textContent = ''
     say('')
+    preparing = ''
     holdUntil = Date.now() + 15000
     idle.className = 'off'
     fetchCues()
@@ -170,7 +178,9 @@
       var on = state === cast.framework.messages.PlayerState.IDLE && Date.now() > holdUntil
       idle.className = on ? '' : 'off'
       if (on) { subsBox.textContent = ''; cues = [] }
-      if (state === cast.framework.messages.PlayerState.PLAYING) say('')
+      if (state === cast.framework.messages.PlayerState.PLAYING) { say(''); begun = true }
+      if (state === cast.framework.messages.PlayerState.PAUSED) begun = true
+      paintPrep(state)
     } catch (e) {}
   }
 
@@ -193,6 +203,75 @@
   var waitRing = document.getElementById('wait')
   var title = ''
   var osdUntil = 0
+  // What plays, as the app tells it ('about'); an app that does not only gives the name with the load.
+  var about = { name: '', line: '' }
+  // The app makes a video ready (its "preparing" line), and what the load asked for has not shown its picture yet.
+  var preparing = ''
+  var loading = false
+  var begun = false
+  var PREPARING = 'Preparando el video…'
+  var logoReady = false
+  function pictures(id) { return document.querySelectorAll(id + ' img') }
+  var logos = [].slice.call(pictures('#held')).concat([].slice.call(pictures('#prep-logo')))
+  var artBox = document.getElementById('prep-art')
+  artBox.style.display = 'none'
+  artBox.onload = function () { artBox.style.display = 'block' }
+  artBox.onerror = function () { artBox.style.display = 'none' }
+  logos[0].onload = function () { logoReady = true; repaint() }
+  logos[0].onerror = function () { logoReady = false; repaint() }
+  function setPicture(img, url) {
+    if ((img.getAttribute('src') || '') === url) return false
+    if (url) img.src = url
+    else img.removeAttribute('src')
+    return true
+  }
+  function web(url) { return typeof url === 'string' && url.indexOf('https://') === 0 ? url : '' }
+  function tell(m) {
+    about = { name: String(m.name || ''), line: String(m.line || '') }
+    if (setPicture(artBox, web(m.art))) artBox.style.display = 'none'
+    for (var i = 0; i < logos.length; i++) if (setPicture(logos[i], web(m.logo)) && i === 0) logoReady = false
+    repaint()
+  }
+  // An app that is not the last one is asked to update, only on the screen of a TV just connected (not after a video). The phone knows (its own look for updates)
+  // and says so ('update'); those up to 0.31.0 say nothing at all, not even 'hello' as they connect, and are old for
+  // sure. (So this goes out after an app that says it, never before: there must be one to update to.)
+  // (Its 'hello' goes out as it connects: a second or two. One that came later still takes the card away.)
+  var HELLO_WAIT_MS = 4000
+  var greeted = false
+  var outdated = false
+  var played = false
+  var phoneSince = 0
+  function paintUpdate() {
+    var senders = 0
+    try { senders = context.getSenders().length } catch (e) {}
+    if (!senders) phoneSince = 0
+    else if (!phoneSince) phoneSince = Date.now()
+    var silent = !greeted && senders > 0 && Date.now() - phoneSince > HELLO_WAIT_MS
+    var on = !played && (outdated || silent)
+    document.getElementById('update').className = on ? 'on' : ''
+    // (The words go up to make room for it.)
+    document.body.classList.toggle('outdated', on)
+  }
+  setInterval(paintUpdate, 500)
+  function repaint() {
+    try { paintPrep(player.getPlayerState()) } catch (e) {}
+  }
+  // The screen of a video on its way: from the app's first word until its picture (or that it failed).
+  function paintPrep(state) {
+    var S = cast.framework.messages.PlayerState
+    var coming = loading && !begun && (state !== S.IDLE || Date.now() < holdUntil)
+    var on = (!!preparing && state !== S.PLAYING && state !== S.PAUSED) || coming
+    var name = about.name || title
+    document.getElementById('prep').style.display = on ? 'block' : 'none'
+    if (!on) return
+    document.getElementById('prep-logo').style.display = logoReady ? 'block' : 'none'
+    document.getElementById('prep-name').style.display = logoReady || !name ? 'none' : 'block'
+    document.getElementById('prep-bar').style.display = logoReady ? 'none' : 'block'
+    document.getElementById('prep-name').textContent = name
+    document.getElementById('prep-line').style.display = about.line ? 'block' : 'none'
+    document.getElementById('prep-line').textContent = about.line
+    document.getElementById('prep-how').textContent = preparing || PREPARING
+  }
   function mmss(s) {
     s = Math.max(0, Math.floor(s || 0))
     var h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60, x = s % 60
@@ -205,17 +284,19 @@
     var shown = state !== S.IDLE
     var show = shown && (state !== S.PLAYING || Date.now() < osdUntil)
     osd.style.display = shown ? 'block' : 'none'
-    osd.className = show ? 'on' : ''
+    osd.className = (show ? 'on' : '') + (state === S.PAUSED ? ' paused' : '')
     document.body.classList.toggle('osd', show)
-    document.getElementById('osd-pause').className = state === S.PAUSED ? 'pause on' : 'pause'
-    waitRing.style.display = state === S.BUFFERING || state === S.LOADING ? 'block' : 'none'
+    var waiting = state === S.BUFFERING || state === S.LOADING
+    document.getElementById('held').style.display = waiting && logoReady ? 'flex' : 'none'
+    waitRing.style.display = waiting && !logoReady ? 'block' : 'none'
     if (!show) return
     var d = player.getDurationSec() || 0
     var t = player.getCurrentTimeSec() || 0
-    document.getElementById('osd-title').textContent = title
+    document.getElementById('osd-title').textContent = about.name || title
+    document.getElementById('osd-line').textContent = about.name ? about.line : ''
     document.getElementById('osd-fill').style.width = (d > 0 ? Math.min(100, (t / d) * 100) : 0) + '%'
     document.getElementById('osd-now').textContent = mmss(t)
-    document.getElementById('osd-total').textContent = mmss(d)
+    document.getElementById('osd-left').textContent = d > 0 ? '\u2212' + mmss(d - t) : ''
   }
   setInterval(paintOsd, 250)
   // The bar comes up for a moment when a video begins, plays again or is moved.
@@ -249,7 +330,19 @@
         cfg.subs = Array.isArray(m.subs) ? m.subs : []
         if (!had && activeSub()) fetchCues()
       } else if (m.type === 'text') {
-        say(m.text || '', m.ms || 0)
+        // "Preparing" has a screen of its own; any other line shows over what there is.
+        preparing = m.text === PREPARING ? m.text : ''
+        say(preparing ? '' : m.text || '', m.ms || 0)
+        repaint()
+      } else if (m.type === 'hello') {
+        greeted = true
+        paintUpdate()
+      } else if (m.type === 'update') {
+        greeted = true
+        outdated = !!m.available
+        paintUpdate()
+      } else if (m.type === 'about') {
+        tell(m)
       } else if (m.type === 'style') {
         look = { scale: m.scale || 100, delay: m.delay || 0, color: m.color || 'original', border: m.border || 'original', font: m.font || 'original' }
         applyLook()

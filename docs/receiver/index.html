@@ -18,29 +18,62 @@
     /* The app's main colour is white (it was violet): the bar, the fill and the grays are neutral. */
     cast-media-player { position: fixed; inset: 0; --splash-image: none; --progress-color: #fff; --playback-logo-image: none; }
     #v { position: fixed; inset: 0; width: 100%; height: 100%; background: #000; object-fit: contain; }
-    /* What shows over the picture when it is paused, or just began: the name, a thin bar, the times. */
-    #osd { z-index: 9; position: fixed; inset: 0; pointer-events: none; opacity: 0; transition: opacity 0.35s; display: none; }
+    @font-face { font-family: Outfit; src: url(../fonts/outfit-latin-wght.woff2) format('woff2'); font-weight: 100 900; font-display: swap; }
+    /* What shows over the picture when it is paused, or just began: the name, the episode, a bar with the times. */
+    #osd { z-index: 9; position: fixed; left: 0; right: 0; top: 0; bottom: 0; pointer-events: none; opacity: 0; transition: opacity 0.35s; display: none; background: linear-gradient(to bottom, transparent 45%, rgba(0,0,0,0.8)); }
     #osd.on { opacity: 1; }
-    #osd .top { position: absolute; left: 0; right: 0; top: 0; padding: 4vh 5vw 9vh; background: linear-gradient(to bottom, rgb(0 0 0 / 0.65), transparent); display: flex; align-items: center; gap: 3vw; }
-    #osd .name { flex: 1 1 auto; min-width: 0; font-size: 3.4vh; font-weight: 600; text-shadow: 0 0 1vh rgb(0 0 0 / 0.8); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    #osd .mark { flex: none; width: 7vh; height: 7vh; filter: drop-shadow(0 0 0.8vh rgb(0 0 0 / 0.6)); }
-    /* Paused: the symbol in the middle of the picture. */
-    #osd .pause { position: absolute; left: 50%; top: 50%; width: 16vh; height: 16vh; margin: -8vh 0 0 -8vh; border-radius: 50%; background: rgb(0 0 0 / 0.55); display: none; place-items: center; }
-    #osd .pause.on { display: grid; }
-    #osd .pause svg { width: 7vh; height: 7vh; fill: #fff; }
+    #osd.paused { background: linear-gradient(to bottom, rgba(0,0,0,0.3), rgba(0,0,0,0.3) 35%, rgba(0,0,0,0.9)); }
+    #osd .foot { position: absolute; left: 5vw; right: 5vw; bottom: 7.2vh; }
+    #osd .heading { display: flex; align-items: flex-end; justify-content: space-between; }
+    #osd .names { flex: 1 1 auto; min-width: 0; text-shadow: 0 0 1.4vh rgba(0,0,0,0.5); }
+    #osd .name { font-family: Outfit, system-ui, 'Segoe UI', Roboto, sans-serif; font-size: 6.4vh; font-weight: 600; line-height: 1.15; letter-spacing: -0.015em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    #osd .line { margin-top: 1vh; font-size: 3.6vh; line-height: 1.25; color: rgba(255,255,255,0.88); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    #osd .pause { flex: none; display: none; align-items: center; margin-left: 4vw; font-size: 3.6vh; font-weight: 600; line-height: 1.25; }
+    #osd.paused .pause { display: flex; }
+    #osd .pause svg { width: 4.2vh; height: 4.2vh; margin-right: 1.4vh; fill: currentColor; }
+    #osd .times { display: flex; align-items: center; margin-top: 3.6vh; font-size: 3.3vh; font-weight: 600; font-variant-numeric: tabular-nums; }
+    #osd .track { flex: 1 1 auto; height: 1.1vh; margin: 0 1.7vw; border-radius: 9vh; background: rgba(255,255,255,0.28); overflow: hidden; }
+    #osd .fill { height: 100%; width: 0; background: #fff; border-radius: 9vh; }
     /* The subtitles go up out of the bar's way while it is there. */
     #subs { transition: bottom 0.35s; }
-    body.osd #subs { bottom: 17vh; }
-    #osd .bottom { position: absolute; left: 0; right: 0; bottom: 0; padding: 9vh 5vw 4.5vh; background: linear-gradient(to top, rgb(0 0 0 / 0.65), transparent); }
-    #osd .track { height: 0.8vh; border-radius: 9vh; background: rgb(255 255 255 / 0.25); overflow: hidden; }
-    #osd .fill { height: 100%; width: 0; background: #fff; border-radius: 9vh; }
-    #osd .times { display: flex; justify-content: space-between; margin-top: 1.4vh; font-size: 2.6vh; font-variant-numeric: tabular-nums; color: #e6e6e8; }
+    body.osd #subs { bottom: 31vh; }
     #wait { z-index: 9; position: fixed; left: 50%; top: 50%; width: 9vh; height: 9vh; margin: -4.5vh 0 0 -4.5vh; border: 0.7vh solid rgb(255 255 255 / 0.2); border-top-color: #fff; border-radius: 50%; animation: spin 0.9s linear infinite; display: none; }
     @keyframes spin { to { transform: rotate(360deg); } }
-    /* Nothing playing: the mark and one line. */
-    #idle { z-index: 10; position: fixed; inset: 0; display: grid; place-content: center; justify-items: center; gap: 2.2vh; background: radial-gradient(120% 70% at 50% 0%, #26262b 0%, #060607 60%); }
-    #idle svg { width: 16vh; height: 16vh; }
-    #idle p { margin: 0; font-size: 3.4vh; color: #c8c8cc; }
+    /* The work's logo, dim, with a band of light running over it: as the app's loading screen (PlayWait) and its waits
+       in the middle of a video (HeldLogo). The band starts just left of it, ends just right, then rests. */
+    .logo { position: relative; line-height: 0; filter: drop-shadow(0 0.3vh 2vh rgba(0,0,0,0.5)); }
+    .logo img { max-width: 56vw; max-height: 30vh; width: auto; height: auto; }
+    .logo .dim { opacity: 0.3; filter: grayscale(1); }
+    .logo .lit { position: absolute; left: 0; top: 0; width: 100%; height: 100%; -webkit-mask-image: linear-gradient(100deg, transparent 38.5%, #000 50%, transparent 61.5%); mask-image: linear-gradient(100deg, transparent 38.5%, #000 50%, transparent 61.5%); -webkit-mask-size: 260% 100%; mask-size: 260% 100%; -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat; -webkit-mask-position: 100% 0; mask-position: 100% 0; animation: light 2s ease-in-out infinite; }
+    @keyframes light { 0% { -webkit-mask-position: 100% 0; mask-position: 100% 0; } 70%, 100% { -webkit-mask-position: 0 0; mask-position: 0 0; } }
+    /* Out of data in the middle of a video: the logo alone, over the picture. */
+    #held { z-index: 9; position: fixed; left: 0; right: 0; top: 0; bottom: 0; display: none; align-items: center; justify-content: center; background: radial-gradient(ellipse at center, rgba(0,0,0,0.45), transparent 45%); }
+    /* The video is being made ready: its picture out of focus, the logo (or the name and a running bar), the episode. */
+    #prep { z-index: 10; position: fixed; left: 0; right: 0; top: 0; bottom: 0; display: none; overflow: hidden; background: #000; }
+    #prep .art { position: absolute; left: 0; top: 0; width: 100%; height: 100%; object-fit: cover; filter: blur(3.6vh) brightness(0.65) saturate(1.2); transform: scale(1.14); }
+    #prep .shade { position: absolute; left: 0; right: 0; top: 0; bottom: 0; background: radial-gradient(ellipse at center, rgba(0,0,0,0.4), rgba(0,0,0,0.72) 75%); }
+    #prep .middle { position: absolute; left: 8vw; right: 8vw; top: 0; bottom: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
+    #prep .name { max-width: 100%; font-family: Outfit, system-ui, 'Segoe UI', Roboto, sans-serif; font-size: 9vh; font-weight: 600; line-height: 1.1; letter-spacing: -0.015em; }
+    #prep .line { margin-top: 3.6vh; font-size: 4.2vh; line-height: 1.25; color: rgba(255,255,255,0.92); }
+    #prep .bar { position: relative; width: 44vh; height: 0.7vh; margin-top: 5vh; overflow: hidden; border-radius: 9vh; background: rgba(255,255,255,0.24); }
+    #prep .bar i { position: absolute; left: 0; top: 0; bottom: 0; width: 32%; border-radius: 9vh; background: #fff; animation: along 1.5s ease-in-out infinite; }
+    @keyframes along { from { transform: translateX(-110%); } to { transform: translateX(330%); } }
+    #prep .how { margin-top: 3.6vh; font-size: 3.3vh; color: rgba(255,255,255,0.82); }
+    /* Nothing playing: the mark and two lines over a giant gate. */
+    #idle { z-index: 10; position: fixed; left: 0; right: 0; top: 0; bottom: 0; overflow: hidden; background: #08080a; }
+    #idle .gate { position: absolute; right: -9.7vh; bottom: -8.3vh; width: 113.9vh; height: 107vh; fill: #17171b; }
+    /* (What one sees between the mark, the title, the line and the card is the same: the margins take off each line's own air.) */
+    #idle .words { position: absolute; left: 11.1vh; top: 50%; transform: translateY(-50%); transition: transform 0.5s ease; }
+    body.outdated #idle .words { transform: translateY(-50%) translateY(-9.9vh); }
+    #idle .mark { display: block; width: 11.7vh; height: 11.7vh; }
+    #idle h1 { margin: 3.2vh 0 3vh -0.2vh; font-family: Outfit, system-ui, 'Segoe UI', Roboto, sans-serif; font-size: 12.8vh; font-weight: 600; line-height: 1.08; letter-spacing: -0.015em; }
+    #idle p { display: flex; align-items: center; margin: 0; font-size: 4.4vh; line-height: 1.35; color: #c9c9ce; }
+    #idle p svg { flex: none; width: 5.4vh; height: 4.9vh; margin-right: 1.8vh; fill: #fff; stroke: #fff; stroke-width: 2; stroke-linecap: round; }
+    /* The phone's app is an old one. */
+    #update { position: absolute; left: 0; top: 100%; display: none; align-items: center; margin-top: 5vh; padding: 2.8vh 3.4vh; white-space: nowrap; border-radius: 2.2vh; background: #232328; font-size: 3.3vh; line-height: 1.35; color: #c9c9ce; }
+    #update.on { display: flex; }
+    #update svg { flex: none; width: 4.2vh; height: 6.2vh; margin-right: 2.4vh; fill: none; stroke: #fff; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+    #update b { display: block; font-weight: 600; color: #fff; }
     #idle.off { opacity: 0; pointer-events: none; }
     /* The line the app asks to show (preparing, an error). */
     #note { z-index: 12; position: fixed; left: 50%; bottom: 8vh; transform: translateX(-50%); max-width: 80vw; padding: 1.4vh 3vh; border-radius: 99px; background: rgb(20 20 23 / 0.85); font-size: 3vh; text-align: center; display: none; }
@@ -56,19 +89,33 @@
 </head>
 <body>
   <video id="v" playsinline></video>
-  <div id="osd"><div class="pause" id="osd-pause"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="3" width="5" height="18" rx="1.5"/><rect x="14" y="3" width="5" height="18" rx="1.5"/></svg></div><div class="top"><span class="name" id="osd-title"></span><svg class="mark" viewBox="192 192 640 640" aria-hidden="true"><clipPath id="m"><rect x="192" y="192" width="640" height="640" rx="120"/></clipPath><rect x="192" y="192" width="640" height="640" rx="120" fill="#fff"/><g fill="#0b0b12" clip-path="url(#m)"><path d="M250 330 C323.4 372.7 700.6 372.7 774 330 L756 400 C687.7 442.7 336.3 442.7 268 400 Z"/><rect x="294" y="478" width="436" height="54"/><rect x="352" y="420" width="72" height="420"/><rect x="600" y="420" width="72" height="420"/></g></svg></div><div class="bottom"><div class="track"><div class="fill" id="osd-fill"></div></div><div class="times"><span id="osd-now">0:00</span><span id="osd-total">0:00</span></div></div></div>
+  <div id="osd"><div class="foot">
+    <div class="heading"><div class="names"><div class="name" id="osd-title"></div><div class="line" id="osd-line"></div></div><div class="pause"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5.6" y="4" width="4.4" height="16" rx="1.4"/><rect x="14" y="4" width="4.4" height="16" rx="1.4"/></svg>En pausa</div></div>
+    <div class="times"><span id="osd-now">0:00</span><div class="track"><div class="fill" id="osd-fill"></div></div><span id="osd-left">0:00</span></div>
+  </div></div>
   <div id="wait"></div>
+  <div id="held"><div class="logo"><img class="dim" alt="" /><img class="lit" alt="" /></div></div>
   <div id="subs"></div>
-  <div id="idle"><svg viewBox="192 192 640 640" aria-hidden="true">
-      <clipPath id="b"><rect x="192" y="192" width="640" height="640" rx="120"/></clipPath>
-      <rect x="192" y="192" width="640" height="640" rx="120" fill="#fff"/>
-      <g fill="#0b0b12" clip-path="url(#b)">
-        <path d="M250 330 C323.4 372.7 700.6 372.7 774 330 L756 400 C687.7 442.7 336.3 442.7 268 400 Z"/>
-        <rect x="294" y="478" width="436" height="54"/>
-        <rect x="352" y="420" width="72" height="420"/>
-        <rect x="600" y="420" width="72" height="420"/>
-      </g>
-    </svg><p>Empezá a reproducir un video</p></div>
+  <div id="idle">
+    <svg class="gate" viewBox="230 310 564 530" aria-hidden="true"><path d="M250 330 C323.4 372.7 700.6 372.7 774 330 L756 400 C687.7 442.7 336.3 442.7 268 400 Z"/><rect x="294" y="478" width="436" height="54"/><rect x="352" y="420" width="72" height="420"/><rect x="600" y="420" width="72" height="420"/></svg>
+    <div class="words">
+      <svg class="mark" viewBox="192 192 640 640" aria-hidden="true"><clipPath id="b"><rect x="192" y="192" width="640" height="640" rx="150"/></clipPath><rect x="192" y="192" width="640" height="640" rx="150" fill="#fff"/><g fill="#0b0b12" clip-path="url(#b)"><path d="M250 330 C323.4 372.7 700.6 372.7 774 330 L756 400 C687.7 442.7 336.3 442.7 268 400 Z"/><rect x="294" y="478" width="436" height="54"/><rect x="352" y="420" width="72" height="420"/><rect x="600" y="420" width="72" height="420"/></g></svg>
+      <h1>Todo listo</h1>
+      <p><svg viewBox="3 5 17 15.5" aria-hidden="true"><path stroke="none" d="M4 10.1V6.5A1.5 1.5 0 0 1 5.5 5h13A1.5 1.5 0 0 1 20 6.5v11a1.5 1.5 0 0 1-1.5 1.5H13.39A9.4 9.4 0 0 0 4 10.1Z"/><path fill="none" d="M4 12.5a7 7 0 0 1 7 7M4 16.5a3 3 0 0 1 3 3M4 19.5h.01"/></svg>Empezá a reproducir un video</p>
+      <div id="update"><svg viewBox="5 1.5 14 21" aria-hidden="true"><rect x="6" y="2.5" width="12" height="19" rx="2.5"/><path d="M12 7.5v7M9 11.8l3 3 3-3"/></svg><div><b>Hay una versión nueva de Torii</b>Actualizá la app en el celular para evitar errores.</div></div>
+    </div>
+  </div>
+  <div id="prep">
+    <img class="art" id="prep-art" alt="" />
+    <div class="shade"></div>
+    <div class="middle">
+      <div class="logo" id="prep-logo"><img class="dim" alt="" /><img class="lit" alt="" /></div>
+      <div class="name" id="prep-name"></div>
+      <div class="line" id="prep-line"></div>
+      <div class="bar" id="prep-bar"><i></i></div>
+      <div class="how" id="prep-how"></div>
+    </div>
+  </div>
   <div id="note" role="status"></div>
   <div id="dbg"></div>
   <script src="https://www.gstatic.com/cast/sdk/libs/caf_receiver/v3/cast_receiver_framework.js"></script>
