@@ -23,6 +23,9 @@
     #osd { z-index: 9; position: fixed; left: 0; right: 0; top: 0; bottom: 0; pointer-events: none; opacity: 0; transition: opacity 0.35s; display: none; background: linear-gradient(to bottom, transparent 45%, rgba(0,0,0,0.8)); }
     #osd.on { opacity: 1; }
     #osd.paused { background: linear-gradient(to bottom, rgba(0,0,0,0.3), rgba(0,0,0,0.3) 35%, rgba(0,0,0,0.9)); }
+    /* The time, at the top: as far from the edges as the bar is. */
+    #osd-clock { position: absolute; left: 5vw; top: 7.2vh; display: none; font-family: Outfit, system-ui, 'Segoe UI', Roboto, sans-serif; font-size: 5.6vh; font-weight: 600; line-height: 1; font-variant-numeric: tabular-nums; text-shadow: 0 0 1.4vh rgba(0,0,0,0.5); }
+    #osd.paused #osd-clock { display: block; }
     #osd .foot { position: absolute; left: 5vw; right: 5vw; bottom: 7.2vh; }
     #osd .heading { display: flex; align-items: flex-end; justify-content: space-between; }
     #osd .names { flex: 1 1 auto; min-width: 0; text-shadow: 0 0 1.4vh rgba(0,0,0,0.5); }
@@ -95,7 +98,7 @@
 </head>
 <body>
   <video id="v" playsinline></video>
-  <div id="osd"><div class="foot">
+  <div id="osd"><div id="osd-clock"></div><div class="foot">
     <div class="heading"><div class="names"><div class="name" id="osd-title"></div><div class="line" id="osd-line"></div></div><div class="side"><div class="pause"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5.6" y="4" width="4.4" height="16" rx="1.4"/><rect x="14" y="4" width="4.4" height="16" rx="1.4"/></svg>En pausa</div><div class="ends" id="osd-ends"></div></div></div>
     <div class="times"><span id="osd-now">0:00</span><div class="track"><div class="fill" id="osd-fill"></div></div><span id="osd-all">0:00</span></div>
   </div></div>

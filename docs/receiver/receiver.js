@@ -122,10 +122,15 @@
     subsBox.style.textShadow = box ? 'none' : outline(look.border === 'thin' ? 0.12 : look.border === 'thick' ? 0.5 : 0.25)
     subsBox.className = box ? 'boxed' : ''
   }
+  // Its picture is there: one on its way (or moved to another place) has its time already, and the line of that moment
+  // showed over the screen that says it is being made ready.
+  function pictured() {
+    return begun && !video.seeking && document.getElementById('prep').style.display !== 'block'
+  }
   function render() {
     var t = episodeTime() - look.delay
     var out = []
-    for (var i = 0; i < cues.length; i++) {
+    for (var i = 0; i < cues.length && pictured(); i++) {
       var c = cues[i]
       if (c.s <= t && t < c.e) out.push(String(c.t))
     }
@@ -254,7 +259,7 @@
   }
   setInterval(paintUpdate, 500)
 
-  // The time on the start screen: the TV's clock, in the phone's time zone once it says it (minutes ahead of UTC: some
+  // The time on the start screen and on a paused video: the TV's clock, in the phone's time zone once it says it (minutes ahead of UTC: some
   // TVs run their pages in UTC); until then, or from an app that does not say it, in the TV's own.
   var zone = null
   function hour(ms) {
@@ -264,8 +269,11 @@
   }
   function paintClock() {
     var said = hour(Date.now())
-    var clock = document.getElementById('clock')
-    if (clock.textContent !== said) clock.textContent = said
+    // (The start screen's, and the one over a paused video.)
+    ;['clock', 'osd-clock'].forEach(function (id) {
+      var clock = document.getElementById(id)
+      if (clock.textContent !== said) clock.textContent = said
+    })
   }
   paintClock()
   setInterval(paintClock, 1000)
