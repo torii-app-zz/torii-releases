@@ -209,7 +209,7 @@
   var title = ''
   var osdUntil = 0
   // What plays, as the app tells it ('about'); an app that does not only gives the name with the load.
-  var about = { name: '', line: '' }
+  var about = { name: '', line: '', episode: '', facts: '', text: '', who: [] }
   // The app makes a video ready (its "preparing" line), and what the load asked for has not shown its picture yet.
   var preparing = ''
   var loading = false
@@ -217,7 +217,7 @@
   var PREPARING = 'Preparando el video…'
   var logoReady = false
   function pictures(id) { return document.querySelectorAll(id + ' img') }
-  var logos = [].slice.call(pictures('#held')).concat([].slice.call(pictures('#prep-logo')))
+  var logos = [].slice.call(pictures('#held')).concat([].slice.call(pictures('#prep-logo')), [document.getElementById('rest-logo')])
   var artBox = document.getElementById('prep-art')
   artBox.style.display = 'none'
   artBox.onload = function () { artBox.style.display = 'block' }
@@ -232,7 +232,8 @@
   }
   function web(url) { return typeof url === 'string' && url.indexOf('https://') === 0 ? url : '' }
   function tell(m) {
-    about = { name: String(m.name || ''), line: String(m.line || '') }
+    var words = function (s) { return typeof s === 'string' ? s : '' }
+    about = { name: words(m.name), line: words(m.line), episode: words(m.episode), facts: words(m.facts), text: words(m.text), who: Array.isArray(m.who) ? m.who : [] }
     if (setPicture(artBox, web(m.art))) artBox.style.display = 'none'
     for (var i = 0; i < logos.length; i++) if (setPicture(logos[i], web(m.logo)) && i === 0) logoReady = false
     repaint()
@@ -312,6 +313,53 @@
     if (Math.abs(at - end) >= SAME_END_MS) end = at
     return 'Termina a las ' + hour(end)
   }
+  // Paused and left there: after a while the bar's heading gives way to what is on and how much is left. Moving it,
+  // or anything else than a pause, brings the bar back (and a pause after it counts again).
+  var REST_MS = 3000
+  var pausedSince = 0
+  function put(id, text) {
+    var el = document.getElementById(id)
+    if (el.textContent !== text) el.textContent = text
+  }
+  // "De Denis Villeneuve · Con Zendaya": the names stand out.
+  var whoPut = ''
+  function putWho(who) {
+    var key = JSON.stringify(who)
+    if (key === whoPut) return
+    whoPut = key
+    var el = document.getElementById('rest-who')
+    el.textContent = ''
+    for (var i = 0; i < who.length; i++) {
+      if (!who[i] || !who[i].names) continue
+      el.appendChild(document.createTextNode((el.firstChild ? ' · ' : '') + (who[i].label || '') + ' '))
+      el.appendChild(document.createElement('b')).textContent = who[i].names
+    }
+  }
+  // Every logo weighs the same, the wide and the tall ones (the app's own rule, lib/covers.ts `logoBox`), in hundredths of the screen's height.
+  document.getElementById('rest-logo').onload = function () {
+    var ratio = this.naturalWidth / this.naturalHeight
+    if (!(ratio > 0)) return
+    var h = Math.min(23, Math.max(10, Math.sqrt(1160 / ratio)))
+    var w = Math.min(80, h * ratio)
+    this.style.width = w + 'vh'
+    this.style.height = w / ratio + 'vh'
+  }
+  function toGo(secs) {
+    var all = Math.max(1, Math.ceil(secs / 60))
+    var h = Math.floor(all / 60), m = all % 60
+    return (all === 1 || all === 60 ? 'Queda ' : 'Quedan ') + (h ? h + ' h' + (m ? ' ' : '') : '') + (m ? m + ' min' : '')
+  }
+  function paintRest(d, t) {
+    document.getElementById('rest-logo').style.display = logoReady ? 'block' : 'none'
+    // (An app of before says only the name and one line.)
+    put('rest-name', logoReady ? '' : about.name || title)
+    put('rest-ep', about.episode || (about.facts ? '' : about.line))
+    put('rest-facts', about.facts)
+    put('rest-text', about.text)
+    putWho(about.who)
+    put('rest-left', d > 0 ? toGo(d - t) : '')
+    put('rest-ends', d > 0 ? ends(d - t) : '')
+  }
   function paintOsd() {
     if (!customUi) return
     var S = cast.framework.messages.PlayerState
@@ -319,7 +367,13 @@
     var shown = state !== S.IDLE
     var show = shown && (state !== S.PLAYING || Date.now() < osdUntil)
     osd.style.display = shown ? 'block' : 'none'
-    osd.className = (show ? 'on' : '') + (state === S.PAUSED ? ' paused' : '')
+    // Its picture there and nothing on its way: the logo that waits, or the screen of a video being made ready, is
+    // never under these words.
+    if (state !== S.PAUSED || !pictured()) pausedSince = 0
+    else if (!pausedSince) pausedSince = Date.now()
+    var resting = pausedSince > 0 && Date.now() - pausedSince >= REST_MS
+    osd.className = (show ? 'on' : '') + (state === S.PAUSED ? ' paused' : '') + (resting ? ' resting' : '')
+    document.body.classList.toggle('resting', resting)
     document.body.classList.toggle('osd', show)
     var waiting = state === S.BUFFERING || state === S.LOADING
     document.getElementById('held').style.display = waiting && logoReady ? 'flex' : 'none'
@@ -327,6 +381,7 @@
     if (!show) return
     var d = player.getDurationSec() || 0
     var t = player.getCurrentTimeSec() || 0
+    if (resting) paintRest(d, t)
     document.getElementById('osd-title').textContent = about.name || title
     document.getElementById('osd-line').textContent = about.name ? about.line : ''
     document.getElementById('osd-fill').style.width = (d > 0 ? Math.min(100, (t / d) * 100) : 0) + '%'
@@ -341,7 +396,7 @@
   ;['PLAYING', 'SEEKED', 'LOADED_DATA'].forEach(function (name) {
     var type = events.EventType[name]
     if (!type) return
-    try { player.addEventListener(type, function () { osdUntil = Date.now() + 4000 }) } catch (e) {}
+    try { player.addEventListener(type, function () { osdUntil = Date.now() + 4000; pausedSince = 0 }) } catch (e) {}
   })
 
   var options = new cast.framework.CastReceiverOptions()
