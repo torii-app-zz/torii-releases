@@ -7,6 +7,7 @@
   var idle = document.getElementById('idle')
   var note = document.getElementById('note')
   var subsBox = document.getElementById('subs')
+  var picsBox = document.getElementById('pics')
 
   // What the app says of this video (it comes in the load): where in the episode the
   // run begins, and the subtitles to draw.
@@ -127,12 +128,42 @@
   function pictured() {
     return begun && !video.seeking && document.getElementById('prep').style.display !== 'block'
   }
+  // A Blu-ray's subtitles, drawn over the whole screen, where each says. The next one is brought before its time.
+  var picsShown = ''
+  function renderPictures(t) {
+    var sub = activeSub()
+    var base = sub ? sub.url.replace(/[^/]*$/, '') : ''
+    var now = []
+    var next = null
+    for (var i = 0; i < cues.length; i++) {
+      var c = cues[i]
+      if (!c.p) continue
+      if (c.s <= t && t < c.e) now.push(c)
+      else if (c.s > t) { next = c; break }
+    }
+    if (next && next.s - t < 10 && !next.img) { next.img = new Image(); next.img.src = base + next.p }
+    if (!pictured()) now = []
+    var key = now.map(function (c) { return base + c.p }).join(' ')
+    if (key === picsShown) return
+    picsShown = key
+    picsBox.textContent = ''
+    now.forEach(function (c) {
+      var img = new Image()
+      img.src = base + c.p
+      img.style.left = c.x * 100 + '%'
+      img.style.top = c.y * 100 + '%'
+      img.style.width = c.w * 100 + '%'
+      img.style.height = c.h * 100 + '%'
+      picsBox.appendChild(img)
+    })
+  }
   function render() {
     var t = episodeTime() - look.delay
+    renderPictures(t)
     var out = []
     for (var i = 0; i < cues.length && pictured(); i++) {
       var c = cues[i]
-      if (c.s <= t && t < c.e) out.push(String(c.t))
+      if (c.t && c.s <= t && t < c.e) out.push(String(c.t))
     }
     if (cfg.debug) {
       var d = document.getElementById('dbg')

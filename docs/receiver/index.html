@@ -111,6 +111,11 @@
     #note.on { display: block; }
     /* The subtitles: drawn here, from the cues the phone gives. */
     #subs { z-index: 11; position: fixed; left: 8vw; right: 8vw; bottom: 7vh; text-align: center; font-size: 4.2vh; line-height: 1.25; font-weight: 600; color: #fff; text-shadow: -0.25vh 0 #000, 0.25vh 0 #000, 0 -0.25vh #000, 0 0.25vh #000, -0.2vh -0.2vh #000, 0.2vh -0.2vh #000, -0.2vh 0.2vh #000, 0.2vh 0.2vh #000; white-space: pre-line; pointer-events: none; }
+    /* Those of a Blu-ray are pictures, each in its place of the screen. */
+    #pics { z-index: 11; position: fixed; inset: 0; pointer-events: none; transition: transform 0.35s; }
+    #pics img { position: absolute; }
+    body.osd #pics { transform: translateY(-24vh); }
+    body.resting #pics { visibility: hidden; }
     #dbg { z-index: 20; position: fixed; left: 1vh; top: 1vh; padding: 0.6vh 1vh; background: rgb(0 0 0 / 0.7); font: 2.2vh/1.3 monospace; color: #9f9; white-space: pre; display: none; }
     #subs .line { display: inline-block; max-width: 100%; }
     #subs.boxed .line { background: rgb(0 0 0 / 0.63); padding: 0.4vh 1.4vh; border-radius: 0.8vh; }
@@ -129,6 +134,7 @@
   <div id="wait"></div>
   <div id="held"><div class="logo"><img class="dim" alt="" /><img class="lit" alt="" /></div></div>
   <div id="subs"></div>
+  <div id="pics"></div>
   <div id="idle">
     <svg class="gate" viewBox="230 310 564 530" aria-hidden="true"><path d="M250 330 C323.4 372.7 700.6 372.7 774 330 L756 400 C687.7 442.7 336.3 442.7 268 400 Z"/><rect x="294" y="478" width="436" height="54"/><rect x="352" y="420" width="72" height="420"/><rect x="600" y="420" width="72" height="420"/></svg>
     <div id="clock"></div>
