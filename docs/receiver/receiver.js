@@ -202,6 +202,11 @@
     holdUntil = Date.now() + 15000
     idle.className = 'off'
     fetchCues()
+    // A picture that goes as it is comes in pieces of MP4 (the SDK's own word may not reach here).
+    if (data.whole && request.media) {
+      request.media.hlsSegmentFormat = cast.framework.messages.HlsSegmentFormat.FMP4
+      request.media.hlsVideoSegmentFormat = cast.framework.messages.HlsVideoSegmentFormat.FMP4
+    }
     return request
   })
 
@@ -467,6 +472,9 @@
         greeted = true
         outdated = !!m.available
         paintUpdate()
+      } else if (m.type === 'plays') {
+        // The phone asks whether this TV plays a film's own picture: as it is, its 4K and its HDR are whole.
+        context.sendCustomMessage(NS, e.senderId, { type: 'plays', id: m.id, yes: plays(m) })
       } else if (m.type === 'about') {
         tell(m)
       } else if (m.type === 'style') {
@@ -475,6 +483,16 @@
       }
     })
   } catch (e) { say('Receptor: ' + e.message, 8000) }
+
+  function plays(m) {
+    try {
+      if (typeof m.codec !== 'string' || !(m.width > 0) || !(m.height > 0)) return false
+      if (!context.canDisplayType('video/mp4', m.codec, m.width, m.height, m.fps > 0 ? m.fps : 24)) return false
+      // (Its player has to take it too, with its light: PQ on a TV that cannot show it comes out grey.)
+      var kind = 'video/mp4; codecs="' + m.codec + '"'
+      return !window.MediaSource || MediaSource.isTypeSupported(kind + (m.hdr ? '; eotf=smpte2084' : ''))
+    } catch (x) { return false }
+  }
 
   // Each one on its own: a name this version does not have is skipped (update also runs on a timer).
   ;['MEDIA_STATUS', 'PLAYING', 'PAUSE', 'BUFFERING', 'ENDED', 'PLAYER_LOAD_COMPLETE', 'REQUEST_STOP'].forEach(function (name) {
