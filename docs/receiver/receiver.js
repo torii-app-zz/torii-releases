@@ -474,7 +474,7 @@
         paintUpdate()
       } else if (m.type === 'plays') {
         // The phone asks whether this TV plays a film's own picture: as it is, its 4K and its HDR are whole.
-        context.sendCustomMessage(NS, e.senderId, { type: 'plays', id: m.id, yes: plays(m) })
+        answer(m, e.senderId, Date.now() + 1800)
       } else if (m.type === 'about') {
         tell(m)
       } else if (m.type === 'style') {
@@ -484,14 +484,23 @@
     })
   } catch (e) { say('Receptor: ' + e.message, 8000) }
 
-  function plays(m) {
+  // A TV just connected to may say no for a moment to what it plays: a no is looked at again before it is told
+  // (the phone waits 2.5 s). 'why' is only for the phone's log.
+  function answer(m, to, until) {
+    var why = refuses(m)
+    if (why > 1 && Date.now() < until) return setTimeout(function () { answer(m, to, until) }, 200)
+    try { context.sendCustomMessage(NS, to, { type: 'plays', id: m.id, yes: !why, why: why }) } catch (x) {}
+  }
+
+  // 0: it plays it. 1: not a question. 2: not on this screen. 3: not in its player. 4: it could not be told.
+  function refuses(m) {
     try {
-      if (typeof m.codec !== 'string' || !(m.width > 0) || !(m.height > 0)) return false
-      if (!context.canDisplayType('video/mp4', m.codec, m.width, m.height, m.fps > 0 ? m.fps : 24)) return false
+      if (typeof m.codec !== 'string' || !(m.width > 0) || !(m.height > 0)) return 1
+      if (!context.canDisplayType('video/mp4', m.codec, m.width, m.height, m.fps > 0 ? m.fps : 24)) return 2
       // (Its player has to take it too, with its light: PQ on a TV that cannot show it comes out grey.)
       var kind = 'video/mp4; codecs="' + m.codec + '"'
-      return !window.MediaSource || MediaSource.isTypeSupported(kind + (m.hdr ? '; eotf=smpte2084' : ''))
-    } catch (x) { return false }
+      return !window.MediaSource || MediaSource.isTypeSupported(kind + (m.hdr ? '; eotf=smpte2084' : '')) ? 0 : 3
+    } catch (x) { return 4 }
   }
 
   // Each one on its own: a name this version does not have is skipped (update also runs on a timer).
